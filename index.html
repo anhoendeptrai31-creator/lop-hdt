@@ -218,5 +218,632 @@ const today=new Date();const localDate=new Date(today.getTime()-today.getTimezon
 ['attendanceDate','exitDate','practiceDate'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=localDate});
 // Dữ liệu được nạp từ Supabase sau khi đăng nhập; không lưu hồ sơ lớp trong localStorage.
 </script>
+  
+<style>
+.account-panel{border:1px solid #dce9e1;border-radius:12px;padding:17px;margin-top:18px;background:#fbfefc}
+.account-panel h3{color:#174c3c;margin-bottom:8px}
+.account-panel .account-help{font-size:12px;color:#78857e;line-height:1.6;margin-bottom:14px}
+.account-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.account-grid .field{margin-bottom:4px}
+.account-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.account-status{display:inline-block;padding:5px 8px;border-radius:20px;font-size:10px;font-weight:bold}
+.account-active{background:#dff4e7;color:#216b3d}
+.account-locked{background:#ffe4e3;color:#a52c29}
+.account-missing{background:#fff3d4;color:#8b6400}
+.account-result{font-size:12px;line-height:1.6;margin-top:10px;white-space:pre-line}
+.account-top-button{border:0;border-radius:7px;background:#eaf4ef;color:#174c3c;padding:8px 11px;font-weight:bold;font-size:12px}
+@media(max-width:700px){.account-grid{grid-template-columns:1fr}}
+</style>
+
+<script>
+(function(){
+'use strict';
+
+let accountProfiles = [];
+let accountBusy = false;
+
+const accountPanelHTML = `
+<div class="account-panel" id="accountManagementPanel">
+  <h3>🔐 Quản lý tài khoản đăng nhập</h3>
+  <p class="account-help">
+    Tạo tài khoản Supabase cho thành viên đã có trong danh sách lớp.
+    Mỗi tài khoản được liên kết với một hồ sơ thành viên.
+  </p>
+
+  <div class="account-grid">
+    <div class="field">
+      <label>Chọn thành viên</label>
+      <select id="accountMemberSelect"></select>
+    </div>
+    <div class="field">
+      <label>Tên đăng nhập</label>
+      <input id="accountUsername" placeholder="Ví dụ: tv01">
+    </div>
+    <div class="field">
+      <label>Mật khẩu ban đầu</label>
+      <input id="accountNewPassword" type="password"
+        autocomplete="new-password" placeholder="Tạo mật khẩu ban đầu">
+    </div>
+    <div class="field">
+      <label>Xác nhận mật khẩu</label>
+      <input id="accountConfirmPassword" type="password"
+        autocomplete="new-password" placeholder="Nhập lại mật khẩu">
+    </div>
+  </div>
+
+  <div class="account-actions">
+    <button class="btn" type="button" id="createAccountButton">
+      Tạo tài khoản
+    </button>
+    <button class="btn btn-light" type="button" id="refreshAccountsButton">
+      Làm mới danh sách
+    </button>
+  </div>
+
+  <div class="account-result" id="accountCreateResult"></div>
+
+  <hr style="border:0;border-top:1px solid #e6ece8;margin:17px 0">
+
+  <h3>Nhập tài khoản từ Excel</h3>
+  <p class="account-help">
+    File Excel cần có các cột: name, team, position, username, password.
+    Có thể dùng tên cột tiếng Việt: Họ tên, Đội, Chức vụ, Tài khoản, Mật khẩu.
+    Những tài khoản đã tồn tại sẽ được báo lỗi riêng, không tự tạo trùng.
+  </p>
+
+  <div class="field">
+    <label>Chọn file Excel (.xlsx, .xls)</label>
+    <input type="file" id="accountExcelFile" accept=".xlsx,.xls">
+  </div>
+  <button class="btn" type="button" id="importAccountsButton">
+    Nhập danh sách Excel
+  </button>
+  <div class="account-result" id="accountImportResult"></div>
+
+  <hr style="border:0;border-top:1px solid #e6ece8;margin:17px 0">
+
+  <div class="panel-header">
+    <h3>Danh sách tài khoản</h3>
+    <span class="badge">Chỉ Ban cán sự được quản lý</span>
+  </div>
+
+  <div class="table-wrap">
+    <table style="min-width:680px">
+      <thead>
+        <tr>
+          <th>STT</th>
+          <th>Thành viên</th>
+          <th>Tên đăng nhập</th>
+          <th>Vai trò</th>
+          <th>Trạng thái</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody id="accountTableBody">
+        <tr><td colspan="6" class="empty">Chưa tải danh sách tài khoản.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+`;
+
+function showAccountMessage(id,message,isError=false){
+  const el=document.getElementById(id);
+  if(!el)return;
+  el.textContent=message;
+  el.style.color=isError?'#c94d49':'#23765a';
+}
+
+function normalizeAccountUsername(value){
+  return String(value||'').trim().toLowerCase();
+}
+
+function getAccountMemberId(member){
+  return String(member.id);
+}
+
+function fillAccountMemberSelect(){
+  const select=document.getElementById('accountMemberSelect');
+  if(!select)return;
+
+  select.innerHTML=members.map(m=>
+    `<option value="${escapeHTML(getAccountMemberId(m))}">
+      ${escapeHTML(m.name)} – ${escapeHTML(m.team)}
+    </option>`
+  ).join('');
+
+  updateAccountUsernameFromMember();
+}
+
+function updateAccountUsernameFromMember(){
+  const select=document.getElementById('accountMemberSelect');
+  const input=document.getElementById('accountUsername');
+  if(!select||!input)return;
+
+  const member=members.find(m=>String(m.id)===String(select.value));
+  if(member && !input.dataset.manuallyEdited){
+    input.value=member.username||'';
+  }
+}
+
+async function callAdminFunction(body){
+  if(!sb)throw new Error('Chưa kết nối Supabase.');
+  if(!currentUser || currentUser.role!=='bcs'){
+    throw new Error('Bạn không có quyền quản trị tài khoản.');
+  }
+
+  const {data,error}=await sb.functions.invoke('hdt-admin-users',{body});
+
+  if(error){
+    let detail=error.message||'Không gọi được Edge Function.';
+    try{
+      const context=error.context;
+      if(context && typeof context.json==='function'){
+        const bodyError=await context.json();
+        if(bodyError.message)detail=bodyError.message;
+      }
+    }catch(e){}
+    throw new Error(detail);
+  }
+
+  if(data && data.error)throw new Error(data.error);
+  return data;
+}
+
+async function loadAccountProfiles(){
+  if(!canManage())return;
+
+  const tbody=document.getElementById('accountTableBody');
+  if(tbody)tbody.innerHTML='<tr><td colspan="6" class="empty">Đang tải...</td></tr>';
+
+  try{
+    const result=await callAdminFunction({action:'list_users'});
+    accountProfiles=Array.isArray(result.users)?result.users:[];
+
+    renderMembers();
+    renderAccountTable();
+  }catch(error){
+    console.error(error);
+    if(tbody)tbody.innerHTML=
+      `<tr><td colspan="6" class="empty">${escapeHTML(error.message)}</td></tr>`;
+  }
+}
+
+function renderAccountTable(){
+  const tbody=document.getElementById('accountTableBody');
+  if(!tbody)return;
+
+  const profileMap=new Map(
+    accountProfiles.map(p=>[normalizeAccountUsername(p.username),p])
+  );
+
+  tbody.innerHTML=members.map((m,index)=>{
+    const profile=profileMap.get(normalizeAccountUsername(m.username));
+    let status='Chưa tạo tài khoản';
+    let statusClass='account-missing';
+
+    if(profile){
+      if(profile.is_active){
+        status='Đang hoạt động';
+        statusClass='account-active';
+      }else{
+        status='Đã khóa';
+        statusClass='account-locked';
+      }
+    }
+
+    let actions='—';
+    if(profile){
+      actions=`
+        <div class="actions">
+          <button class="btn btn-light small-btn"
+            onclick="window.hdtResetAccount('${escapeHTML(m.username)}')">
+            Đặt lại mật khẩu
+          </button>
+          <button class="btn ${profile.is_active?'btn-danger':'btn-light'} small-btn"
+            onclick="window.hdtToggleAccount('${escapeHTML(m.username)}',${!profile.is_active})">
+            ${profile.is_active?'Khóa':'Mở khóa'}
+          </button>
+        </div>`;
+    }
+
+    return `<tr>
+      <td>${index+1}</td>
+      <td>${escapeHTML(m.name)}</td>
+      <td>${escapeHTML(m.username||'')}</td>
+      <td>${escapeHTML(profile?roleLabel(profile.role):'Chưa có')}</td>
+      <td><span class="account-status ${statusClass}">${status}</span></td>
+      <td>${actions}</td>
+    </tr>`;
+  }).join('')||'<tr><td colspan="6" class="empty">Chưa có thành viên.</td></tr>';
+}
+
+async function createOneAccount(){
+  if(accountBusy)return;
+  if(!canManage())return alert('Bạn không có quyền.');
+
+  const memberId=document.getElementById('accountMemberSelect').value;
+  const username=normalizeAccountUsername(document.getElementById('accountUsername').value);
+  const password=document.getElementById('accountNewPassword').value;
+  const confirmPassword=document.getElementById('accountConfirmPassword').value;
+  const member=members.find(m=>String(m.id)===String(memberId));
+
+  if(!member)return alert('Vui lòng chọn thành viên.');
+  if(!username)return alert('Vui lòng nhập tên đăng nhập.');
+  if(!/^[a-z0-9._-]{3,30}$/.test(username)){
+    return alert('Tên đăng nhập phải từ 3–30 ký tự, chỉ gồm chữ thường, số, dấu chấm, gạch dưới hoặc gạch ngang.');
+  }
+  if(password.length<12){
+    return alert('Mật khẩu ban đầu cần có ít nhất 12 ký tự.');
+  }
+  if(password!==confirmPassword)return alert('Hai mật khẩu không trùng khớp.');
+
+  if(members.some(m=>normalizeAccountUsername(m.username)===username && String(m.id)!==String(member.id))){
+    return alert('Tên đăng nhập này đang được gắn với thành viên khác.');
+  }
+
+  accountBusy=true;
+  const button=document.getElementById('createAccountButton');
+  button.disabled=true;
+  button.textContent='Đang tạo...';
+
+  try{
+    const result=await callAdminFunction({
+      action:'create_one',
+      username,
+      full_name:member.name,
+      member_id:String(member.id)
+    ,password});
+
+    member.username=username;
+    await persistAll();
+
+    document.getElementById('accountNewPassword').value='';
+    document.getElementById('accountConfirmPassword').value='';
+    document.getElementById('accountUsername').dataset.manuallyEdited='';
+    showAccountMessage('accountCreateResult',
+      'Đã tạo tài khoản cho '+member.name+'.');
+
+    await loadAccountProfiles();
+    renderAll();
+    alert('Đã tạo tài khoản thành công.');
+  }catch(error){
+    console.error(error);
+    showAccountMessage('accountCreateResult',error.message,true);
+  }finally{
+    accountBusy=false;
+    button.disabled=false;
+    button.textContent='Tạo tài khoản';
+  }
+}
+
+async function loadXLSXLibrary(){
+  if(window.XLSX)return;
+  await new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    script.onload=resolve;
+    script.onerror=()=>reject(new Error('Không tải được thư viện Excel.'));
+    document.head.appendChild(script);
+  });
+}
+
+function getExcelValue(row,names){
+  for(const name of names){
+    const found=Object.keys(row).find(k=>
+      String(k).trim().toLowerCase()===name.toLowerCase()
+    );
+    if(found!==undefined)return String(row[found]??'').trim();
+  }
+  return '';
+}
+
+async function importAccountsExcel(){
+  if(!canManage())return alert('Bạn không có quyền.');
+  const file=document.getElementById('accountExcelFile').files[0];
+  if(!file)return alert('Vui lòng chọn file Excel.');
+
+  const button=document.getElementById('importAccountsButton');
+  button.disabled=true;
+  button.textContent='Đang đọc file...';
+
+  try{
+    await loadXLSXLibrary();
+
+    const buffer=await file.arrayBuffer();
+    const workbook=XLSX.read(buffer,{type:'array'});
+    const sheet=workbook.Sheets[workbook.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(sheet,{defval:''});
+
+    if(!rows.length)throw new Error('File Excel không có dữ liệu.');
+
+    const prepared=[];
+    const seen=new Set();
+    const errors=[];
+    const newMembers=[];
+
+    rows.forEach((row,index)=>{
+      const name=getExcelValue(row,['name','họ tên','ho ten','full_name']);
+      const team=getExcelValue(row,['team','đội','doi'])||'Đội 1';
+      const position=getExcelValue(row,['position','chức vụ','chuc vu'])||'Thành viên';
+      const username=normalizeAccountUsername(
+        getExcelValue(row,['username','tài khoản','tai khoan','tên đăng nhập'])
+      );
+      const password=getExcelValue(row,['password','mật khẩu','mat khau']);
+
+      if(!name||!username||!password){
+        errors.push(`Dòng ${index+2}: thiếu họ tên, tên đăng nhập hoặc mật khẩu.`);
+        return;
+      }
+      if(!/^[a-z0-9._-]{3,30}$/.test(username)){
+        errors.push(`Dòng ${index+2}: tên đăng nhập không hợp lệ.`);
+        return;
+      }
+      if(password.length<12){
+        errors.push(`Dòng ${index+2}: mật khẩu cần ít nhất 12 ký tự.`);
+        return;
+      }
+      if(seen.has(username)){
+        errors.push(`Dòng ${index+2}: trùng tên đăng nhập trong file.`);
+        return;
+      }
+      seen.add(username);
+
+      let member=members.find(m=>
+        normalizeAccountUsername(m.username)===username
+      );
+
+      if(member && member.name!==name){
+        errors.push(`Dòng ${index+2}: tài khoản ${username} đang thuộc thành viên khác.`);
+        return;
+      }
+
+      if(!member){
+        member={
+          id:Date.now()+index,
+          name,team,position,username
+        };
+        newMembers.push(member);
+      }
+
+      prepared.push({
+        username,
+        full_name:name,
+        member_id:String(member.id),
+        password
+      });
+    });
+
+    if(!prepared.length){
+      throw new Error(errors.join('\n')||'Không có dòng hợp lệ để nhập.');
+    }
+
+    if(!confirm(
+      `Tìm thấy ${prepared.length} tài khoản hợp lệ. Tiếp tục tạo tài khoản?`+
+      (errors.length?`\nCó ${errors.length} dòng cần kiểm tra.`:'')
+    ))return;
+
+    members.push(...newMembers);
+    await persistAll();
+
+    button.textContent='Đang tạo tài khoản...';
+
+    const result=await callAdminFunction({
+      action:'create_many',
+      members:prepared
+    });
+
+    const results=Array.isArray(result.results)?result.results:[];
+    const success=results.filter(x=>x.success).length;
+    const failed=results.filter(x=>!x.success);
+
+    let message=`Tạo thành công: ${success}/${prepared.length} tài khoản.`;
+    if(failed.length){
+      message+='\n\nCác tài khoản chưa tạo được:\n'+
+        failed.map(x=>x.username+': '+x.error).join('\n');
+    }
+    if(errors.length){
+      message+='\n\nCác dòng không hợp lệ:\n'+errors.join('\n');
+    }
+
+    showAccountMessage('accountImportResult',message,failed.length>0||errors.length>0);
+    document.getElementById('accountExcelFile').value='';
+
+    await loadAccountProfiles();
+    renderAll();
+  }catch(error){
+    console.error(error);
+    showAccountMessage('accountImportResult',error.message,true);
+  }finally{
+    button.disabled=false;
+    button.textContent='Nhập danh sách Excel';
+  }
+}
+
+window.hdtResetAccount=async function(username){
+  if(!canManage())return;
+  const password=prompt('Nhập mật khẩu mới cho tài khoản '+username+'. Mật khẩu cần ít nhất 12 ký tự:');
+  if(password===null)return;
+  if(password.length<12)return alert('Mật khẩu cần ít nhất 12 ký tự.');
+
+  const confirmPassword=prompt('Nhập lại mật khẩu mới:');
+  if(confirmPassword===null)return;
+  if(password!==confirmPassword)return alert('Hai mật khẩu không trùng khớp.');
+
+  try{
+    await callAdminFunction({action:'reset_password',username,password});
+    alert('Đã đặt lại mật khẩu.');
+  }catch(error){
+    alert('Không thể đặt lại mật khẩu: '+error.message);
+  }
+};
+
+window.hdtToggleAccount=async function(username,active){
+  if(!canManage())return;
+  const action=active?'mở khóa':'khóa';
+  if(!confirm('Bạn có chắc muốn '+action+' tài khoản '+username+'?'))return;
+
+  try{
+    await callAdminFunction({action:'set_active',username,is_active:active});
+    await loadAccountProfiles();
+    alert('Đã '+action+' tài khoản.');
+  }catch(error){
+    alert('Không thể cập nhật tài khoản: '+error.message);
+  }
+};
+
+async function changeOwnPassword(){
+  if(!sb||!currentUser)return alert('Bạn chưa đăng nhập.');
+  const password=prompt('Nhập mật khẩu mới (ít nhất 12 ký tự):');
+  if(password===null)return;
+  if(password.length<12)return alert('Mật khẩu cần ít nhất 12 ký tự.');
+
+  const confirmPassword=prompt('Nhập lại mật khẩu mới:');
+  if(confirmPassword===null)return;
+  if(password!==confirmPassword)return alert('Hai mật khẩu không trùng khớp.');
+
+  const {error}=await sb.auth.updateUser({password});
+  if(error)return alert('Không thể đổi mật khẩu: '+error.message);
+  alert('Đổi mật khẩu thành công.');
+}
+
+function addAccountPanel(){
+  const admin=document.getElementById('memberAdmin');
+  if(!admin||document.getElementById('accountManagementPanel'))return;
+  admin.insertAdjacentHTML('beforeend',accountPanelHTML);
+
+  fillAccountMemberSelect();
+
+  document.getElementById('accountMemberSelect').addEventListener('change',()=>{
+    const input=document.getElementById('accountUsername');
+    input.dataset.manuallyEdited='';
+    updateAccountUsernameFromMember();
+  });
+
+  document.getElementById('accountUsername').addEventListener('input',function(){
+    this.dataset.manuallyEdited='true';
+  });
+
+  document.getElementById('createAccountButton').addEventListener('click',createOneAccount);
+  document.getElementById('refreshAccountsButton').addEventListener('click',loadAccountProfiles);
+  document.getElementById('importAccountsButton').addEventListener('click',importAccountsExcel);
+}
+
+const originalApplyPermissions=window.applyPermissions;
+window.applyPermissions=function(){
+  originalApplyPermissions();
+  const panel=document.getElementById('accountManagementPanel');
+  if(panel)panel.style.display=canManage()?'block':'none';
+  const changeButton=document.getElementById('changeOwnPasswordButton');
+  if(changeButton)changeButton.style.display=currentUser?'inline-block':'none';
+};
+
+const originalRenderAll=window.renderAll;
+window.renderAll=function(){
+  originalRenderAll();
+  if(canManage()){
+    addAccountPanel();
+    fillAccountMemberSelect();
+    loadAccountProfiles();
+  }
+};
+
+const originalShowPage=window.showPage;
+window.showPage=function(page,button){
+  originalShowPage(page,button);
+  if(page==='members'&&canManage()){
+    addAccountPanel();
+    fillAccountMemberSelect();
+    loadAccountProfiles();
+  }
+};
+
+// Thêm nút đổi mật khẩu mà không sửa cấu trúc topbar cũ.
+function addChangePasswordButton(){
+  const topbar=document.querySelector('.user-info');
+  if(!topbar||document.getElementById('changeOwnPasswordButton'))return;
+
+  const button=document.createElement('button');
+  button.id='changeOwnPasswordButton';
+  button.className='account-top-button';
+  button.type='button';
+  button.textContent='Đổi mật khẩu';
+  button.style.display='none';
+  button.addEventListener('click',changeOwnPassword);
+  topbar.appendChild(button);
+}
+
+// Kiểm tra trạng thái hồ sơ ngay khi đăng nhập.
+window.loginToSupabase=async function(username,password){
+  if(!sb)throw new Error('Bạn cần kết nối Supabase trước khi đăng nhập.');
+
+  const email=usernameToEmail(username);
+  const {data:authData,error:authError}=await sb.auth.signInWithPassword({email,password});
+  if(authError)throw authError;
+
+  const {data:profile,error:profileError}=await sb
+    .from('hdt_profiles')
+    .select('user_id,username,full_name,role,member_id,is_active')
+    .eq('user_id',authData.user.id)
+    .single();
+
+  if(profileError||!profile){
+    await sb.auth.signOut();
+    throw new Error('Tài khoản chưa có hồ sơ phân quyền trong hdt_profiles.');
+  }
+
+  if(profile.is_active!==true){
+    await sb.auth.signOut();
+    throw new Error('Tài khoản hiện đã bị khóa. Hãy liên hệ Ban cán sự.');
+  }
+
+  if(!['bcs','kll','member'].includes(profile.role)){
+    await sb.auth.signOut();
+    throw new Error('Vai trò tài khoản không hợp lệ.');
+  }
+
+  currentUser={
+    username:profile.username,
+    name:profile.full_name,
+    role:profile.role,
+    memberId:profile.member_id,
+    userId:authData.user.id
+  };
+
+  try{
+    await loadCloudData();
+    if(currentUser.role==='member'&&currentUser.memberId&&
+       !members.some(m=>String(m.id)===String(currentUser.memberId))){
+      const {data:m}=await sb.from('hdt_records')
+        .select('id,payload')
+        .eq('category','members')
+        .eq('id',currentUser.memberId)
+        .maybeSingle();
+      if(m)members.push({...m.payload,id:m.id});
+    }
+  }catch(error){
+    await sb.auth.signOut();
+    currentUser=null;
+    throw error;
+  }
+
+  return currentUser;
+};
+
+// Không cho các vai trò khác nhìn thấy khu vực quản trị tài khoản.
+const originalRenderMembers=window.renderMembers;
+window.renderMembers=function(){
+  originalRenderMembers();
+  if(canManage()){
+    const panel=document.getElementById('accountManagementPanel');
+    if(panel)panel.style.display='block';
+  }
+};
+
+document.addEventListener('DOMContentLoaded',addChangePasswordButton);
+addChangePasswordButton();
+
+})();
+</script>
 </body>
 </html>
