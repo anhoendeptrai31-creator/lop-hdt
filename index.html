@@ -112,7 +112,7 @@ function connectSupabase(){
 }
 (function restoreSupabaseConfig(){const u=localStorage.getItem(SUPABASE_URL_KEY),k=localStorage.getItem(SUPABASE_PUBLIC_KEY);if(u&&k){document.getElementById('supabaseUrl').value=u;document.getElementById('supabaseKey').value=k;connectSupabase()}})();
 function slugUsername(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase().replace(/[^a-z0-9]+/g,'').trim()}
-function usernameToEmail(username){const fixed={'ban cán sự':'bancansu@hdtphero.com','ban kỉ luật':'bankyluat@hdtphero.com','thành viên':'thanhvien@hdtphero.com'};return fixed[String(username).trim().toLowerCase()]||slugUsername(username)+'@hdtphero.com'}
+function usernameToEmail(username){const fixed={'ban cán sự':'bancansu@hdtphero.com','ban kỉ luật':'bankyluat@hdtphero.com','thành viên':'thanhvien@hdtphero.com'};const normalized=String(username||'').trim().toLowerCase();return fixed[normalized]||normalized+'@hdtphero.com'}
 function canManage(){return currentUser?.role==='bcs'}function canDiscipline(){return currentUser?.role==='kll'}function canManageRecords(){return canManage()||canDiscipline()}
 function escapeHTML(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function roleLabel(role){return({bcs:'Ban cán sự',kll:'Ban kỉ luật',member:'Thành viên'})[role]||'Thành viên'}
