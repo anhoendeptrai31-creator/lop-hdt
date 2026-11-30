@@ -47,7 +47,46 @@
 <section class="page" id="rules"><div class="page-heading"><h1>📜 Quy định lớp HDT</h1><p>Mỗi quy định có 5 nội dung xử lý riêng biệt tương ứng với lần 1 đến lần 5. Ban cán sự quản lý; các tài khoản khác có thể xem.</p></div><div class="panel" id="ruleEditor" style="display:none"><h3 id="ruleFormTitle">➕ Thêm quy định mới</h3><div class="field"><label for="ruleContent">Nội dung quy định</label><textarea id="ruleContent" rows="2" placeholder="Nhập nội dung quy định"></textarea></div><div class="grid-2"><div class="field"><label for="rulePunish1">Nội dung xử lý lần 1</label><textarea id="rulePunish1" rows="2" placeholder="Nhập nội dung xử lý lần 1"></textarea></div><div class="field"><label for="rulePunish2">Nội dung xử lý lần 2</label><textarea id="rulePunish2" rows="2" placeholder="Nhập nội dung xử lý lần 2"></textarea></div><div class="field"><label for="rulePunish3">Nội dung xử lý lần 3</label><textarea id="rulePunish3" rows="2" placeholder="Nhập nội dung xử lý lần 3"></textarea></div><div class="field"><label for="rulePunish4">Nội dung xử lý lần 4</label><textarea id="rulePunish4" rows="2" placeholder="Nhập nội dung xử lý lần 4"></textarea></div><div class="field"><label for="rulePunish5">Nội dung xử lý lần 5</label><textarea id="rulePunish5" rows="2" placeholder="Nhập nội dung xử lý lần 5"></textarea></div></div><div class="actions"><button class="btn" onclick="saveRule()">Lưu quy định</button><button class="btn btn-light" onclick="cancelRuleEdit()">Hủy</button></div></div><div class="panel"><div class="panel-header"><h3>Danh sách quy định</h3><button class="btn" onclick="startAddRule()" id="addRuleBtn">+ Thêm quy định</button></div><div id="ruleList"></div></div></section>
 <section class="page" id="supervision"><div class="page-heading"><h1>👀 Lớp mình coi</h1><p>Danh sách phân công coi lớp được chuyển từ tài liệu; số điện thoại cá nhân được lược bỏ.</p></div><div class="panel" id="supervisionAdmin"><h3>Thêm phân công</h3><div class="grid-2"><div class="field"><label>Người phụ trách</label><select id="supervisorName"></select></div><div class="field"><label>Lớp phụ trách</label><input id="supervisorClass" placeholder="Ví dụ: Chiên Con"></div><div class="field"><label>Ngành</label><select id="supervisorSector"><option>Chiên</option><option>Ấu</option><option>Thiếu</option><option>Nghĩa</option><option>Hiệp sĩ</option></select></div><div class="field"><label>Vị trí</label><input id="supervisorNote" placeholder="Vị trí hoặc ghi chú"></div></div><button class="btn" onclick="addSupervision()">Lưu phân công</button></div><div class="panel"><h3>Danh sách phân công</h3><div class="table-wrap"><table><thead><tr><th>Người phụ trách</th><th>Lớp</th><th>Ngành</th><th>Vị trí / ghi chú</th><th>Thao tác</th></tr></thead><tbody id="supervisionTable"></tbody></table></div></div></section>
 <section class="page" id="practice"><div class="page-heading"><h1>🎖️ Ngành mình nghiêm tập</h1><p>Phân công phụ trách và theo dõi hoạt động nghiêm tập.</p></div><div class="panel" id="practiceAdmin"><h3>Thêm lịch nghiêm tập</h3><div class="grid-2"><div class="field"><label>Ngành</label><select id="practiceSector"><option>Chiên</option><option>Ấu</option><option>Thiếu</option><option>Nghĩa</option><option>Hiệp sĩ</option></select></div><div class="field"><label>Người phụ trách</label><select id="practicePerson"></select></div><div class="field"><label>Ngày nghiêm tập</label><input type="date" id="practiceDate"></div><div class="field"><label>Địa điểm</label><input id="practiceLocation" placeholder="Vị trí nghiêm tập"></div><div class="field" style="grid-column:1/-1"><label>Nội dung</label><textarea id="practiceContent" rows="3" placeholder="Nội dung cần nghiêm tập"></textarea></div></div><button class="btn" onclick="addPractice()">Lưu lịch</button></div><div class="panel"><h3>Lịch nghiêm tập</h3><div class="table-wrap"><table><thead><tr><th>Ngành</th><th>Người phụ trách</th><th>Ngày</th><th>Địa điểm</th><th>Nội dung</th><th>Thao tác</th></tr></thead><tbody id="practiceTable"></tbody></table></div></div></section>
-<section class="page" id="church"><div class="page-heading"><h1>⛪ Sơ đồ nhà thờ</h1><p>Hình ảnh được lấy từ ZIP bạn gửi.</p></div><div class="panel"><h3>Biểu trưng Xứ đoàn</h3><img class="map-image" src="assets/1.jpg" alt="Biểu trưng Xứ đoàn Phêrô Nguyễn Khắc Tự"></div><div class="panel"><h3>Sơ đồ bố trí bên trong nhà thờ</h3><img class="map-image" src="assets/so-do-ben-trong.jpg" alt="Sơ đồ bố trí bên trong nhà thờ"><p class="image-caption">Sơ đồ bên trong nhà thờ – ảnh gốc trong thư mục tài liệu HDT.</p></div><div class="panel"><h3>Sơ đồ khuôn viên bên ngoài nhà thờ</h3><img class="map-image" src="assets/so-do-ben-ngoai.jpg" alt="Sơ đồ khuôn viên bên ngoài nhà thờ"><p class="image-caption">Sơ đồ bên ngoài nhà thờ – ảnh gốc trong thư mục tài liệu HDT.</p></div><div class="panel"><h3>Danh sách người phụ trách theo ngành</h3><div class="table-wrap"><table><thead><tr><th>Ngành</th><th>Người phụ trách</th><th>Lớp quản lý</th></tr></thead><tbody id="churchTable"></tbody></table></div></div></section>
+```html
+<section class="page" id="church">
+    <div class="page-heading">
+        <h1>⛪ Sơ đồ nhà thờ</h1>
+        <p>Hình ảnh được lấy từ ZIP bạn gửi.</p>
+    </div>
+
+    <div class="panel">
+        <h3>Biểu trưng Xứ đoàn</h3>
+        <img class="map-image" src="assets/1.jpg" alt="Biểu trưng Xứ đoàn Phêrô Nguyễn Khắc Tự">
+    </div>
+
+    <div class="panel">
+        <h3>Sơ đồ bố trí bên trong nhà thờ</h3>
+        <img class="map-image" src="assets/sơ đồ bên trong nhà thờ.jpg" alt="Sơ đồ bố trí bên trong nhà thờ">
+        <p class="image-caption">Sơ đồ bên trong nhà thờ – ảnh gốc trong thư mục tài liệu HDT.</p>
+    </div>
+
+    <div class="panel">
+        <h3>Sơ đồ khuôn viên bên ngoài nhà thờ</h3>
+        <img class="map-image" src="assets/Sơ đồ bên ngoài nhà thờ.jpg" alt="Sơ đồ khuôn viên bên ngoài nhà thờ">
+        <p class="image-caption">Sơ đồ bên ngoài nhà thờ – ảnh gốc trong thư mục tài liệu HDT.</p>
+    </div>
+
+    <div class="panel">
+        <h3>Danh sách người phụ trách theo ngành</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Ngành</th>
+                        <th>Người phụ trách</th>
+                        <th>Lớp quản lý</th>
+                    </tr>
+                </thead>
+                <tbody id="churchTable"></tbody>
+            </table>
+        </div>
+    </div>
+</section>
 <section class="page" id="afterMass"><div class="page-heading"><h1>🚪 Trực sau giờ lễ</h1><p>Quản lý việc xếp hàng và ra về sau Thánh lễ.</p></div><div class="panel"><h3>Quy trình sau giờ lễ</h3><div class="notice"><b>Bước 1:</b> Người phụ trách nhận vị trí trực đã được phân công.</div><div class="notice"><b>Bước 2:</b> Phối hợp người phụ trách chung để điều tiết lối ra theo phương án đã thống nhất.</div><div class="notice"><b>Bước 3:</b> Hướng dẫn các em xếp hàng ngay ngắn, di chuyển lần lượt.</div><div class="notice"><b>Bước 4:</b> Quan sát, hỗ trợ các em và báo người phụ trách khi có tình huống cần giúp đỡ.</div></div><div class="panel" id="exitDutyAdmin"><h3>Phân công trực cửa</h3><div class="grid-2"><div class="field"><label>Người trực</label><select id="exitPerson"></select></div><div class="field"><label>Vị trí trực</label><select id="exitPosition"><option>Cửa chính</option><option>Cửa phụ bên trái</option><option>Cửa phụ bên phải</option><option>Khu vực sân nhà thờ</option></select></div><div class="field"><label>Ngày trực</label><input type="date" id="exitDate"></div><div class="field"><label>Ghi chú</label><input id="exitNote" placeholder="Ghi chú"></div></div><button class="btn" onclick="addExitDuty()">Lưu phân công</button></div><div class="panel"><h3>Danh sách trực cửa</h3><div class="table-wrap"><table><thead><tr><th>Người trực</th><th>Vị trí</th><th>Ngày</th><th>Ghi chú</th><th>Thao tác</th></tr></thead><tbody id="exitDutyTable"></tbody></table></div></div></section>
 </div></main></div>
 <script>
